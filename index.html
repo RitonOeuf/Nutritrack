@@ -1,0 +1,491 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="NutriTrack" />
+  <meta name="theme-color" content="#0f1117" />
+  <link rel="apple-touch-icon" href="icon.png" />
+  <link rel="manifest" href="manifest.json" />
+  <title>NutriTrack</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+    body { background: #0f1117; color: #f1f5f9; font-family: -apple-system, 'SF Pro Display', system-ui, sans-serif; overscroll-behavior: none; }
+    input, select, button { font-family: inherit; }
+    ::-webkit-scrollbar { width: 0; }
+  </style>
+</head>
+<body>
+  <div id="root"></div>
+
+  <script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+  <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+  <script type="text/babel" data-presets="react">
+
+const { useState, useMemo, useEffect, useCallback } = React;
+
+// ── Base alimentaire ──────────────────────────────────────────────────────────
+const DB = [
+  { id:1,  name:"Œuf entier",                    unit:"unité",                  kcal:70,  p:6,  c:0,  f:5,  cat:"Œufs & laitiers" },
+  { id:2,  name:"Blanc d'œuf",                   unit:"unité",                  kcal:17,  p:4,  c:0,  f:0,  cat:"Œufs & laitiers" },
+  { id:3,  name:"Lait entier",                   unit:"100ml",                  kcal:64,  p:3,  c:5,  f:4,  cat:"Œufs & laitiers" },
+  { id:4,  name:"Lait demi-écrémé",              unit:"100ml",                  kcal:46,  p:3,  c:5,  f:2,  cat:"Œufs & laitiers" },
+  { id:5,  name:"Yaourt nature",                 unit:"pot 125g",               kcal:75,  p:5,  c:6,  f:3,  cat:"Œufs & laitiers" },
+  { id:6,  name:"Yaourt 0%",                     unit:"pot 125g",               kcal:48,  p:6,  c:6,  f:0,  cat:"Œufs & laitiers" },
+  { id:7,  name:"Carré frais 0%",                unit:"portion 25g",            kcal:20,  p:3,  c:1,  f:0,  cat:"Œufs & laitiers" },
+  { id:8,  name:"Fromage blanc 0%",              unit:"100g",                   kcal:45,  p:8,  c:4,  f:0,  cat:"Œufs & laitiers" },
+  { id:9,  name:"Fromage blanc 20%",             unit:"100g",                   kcal:80,  p:8,  c:4,  f:3,  cat:"Œufs & laitiers" },
+  { id:10, name:"Skyr nature",                   unit:"pot 150g",               kcal:90,  p:15, c:6,  f:0,  cat:"Œufs & laitiers" },
+  { id:11, name:"Gruyère râpé",                  unit:"30g",                    kcal:118, p:8,  c:0,  f:9,  cat:"Œufs & laitiers" },
+  { id:12, name:"Emmental",                      unit:"30g",                    kcal:114, p:8,  c:0,  f:9,  cat:"Œufs & laitiers" },
+  { id:13, name:"Mozzarella",                    unit:"100g",                   kcal:254, p:18, c:2,  f:20, cat:"Œufs & laitiers" },
+  { id:14, name:"Beurre",                        unit:"10g",                    kcal:74,  p:0,  c:0,  f:8,  cat:"Œufs & laitiers" },
+  { id:15, name:"Crème fraîche épaisse",         unit:"c. à soupe 30g",         kcal:95,  p:1,  c:1,  f:10, cat:"Œufs & laitiers" },
+  { id:20, name:"Pain complet",                  unit:"tranche 30g",            kcal:70,  p:3,  c:13, f:1,  cat:"Pains & céréales" },
+  { id:21, name:"Pain complet protéiné Harry's", unit:"tranche 35g",            kcal:85,  p:6,  c:11, f:2,  cat:"Pains & céréales" },
+  { id:22, name:"Pain blanc (baguette)",         unit:"tranche 30g",            kcal:80,  p:3,  c:16, f:0,  cat:"Pains & céréales" },
+  { id:23, name:"Pain de mie blanc",             unit:"tranche 25g",            kcal:65,  p:2,  c:13, f:1,  cat:"Pains & céréales" },
+  { id:24, name:"Pain de mie complet",           unit:"tranche 25g",            kcal:58,  p:2,  c:11, f:1,  cat:"Pains & céréales" },
+  { id:25, name:"Flocons d'avoine",              unit:"50g",                    kcal:185, p:6,  c:32, f:3,  cat:"Pains & céréales" },
+  { id:26, name:"Riz blanc cuit",                unit:"100g",                   kcal:130, p:3,  c:28, f:0,  cat:"Pains & céréales" },
+  { id:27, name:"Riz complet cuit",              unit:"100g",                   kcal:123, p:3,  c:26, f:1,  cat:"Pains & céréales" },
+  { id:28, name:"Pâtes cuites",                  unit:"100g",                   kcal:158, p:6,  c:31, f:1,  cat:"Pains & céréales" },
+  { id:29, name:"Semoule cuite (couscous)",      unit:"100g",                   kcal:127, p:4,  c:26, f:0,  cat:"Pains & céréales" },
+  { id:30, name:"Quinoa cuit",                   unit:"100g",                   kcal:120, p:4,  c:21, f:2,  cat:"Pains & céréales" },
+  { id:31, name:"Céréales Spécial K",            unit:"30g",                    kcal:114, p:4,  c:23, f:1,  cat:"Pains & céréales" },
+  { id:32, name:"Muesli nature",                 unit:"50g",                    kcal:185, p:5,  c:34, f:4,  cat:"Pains & céréales" },
+  { id:33, name:"Biscottes",                     unit:"unité 10g",              kcal:40,  p:1,  c:8,  f:1,  cat:"Pains & céréales" },
+  { id:34, name:"Galette de riz",                unit:"unité 10g",              kcal:38,  p:1,  c:8,  f:0,  cat:"Pains & céréales" },
+  { id:40, name:"Blanc de poulet",               unit:"100g",                   kcal:110, p:23, c:0,  f:2,  cat:"Viandes" },
+  { id:41, name:"Cuisse de poulet (sans peau)",  unit:"100g",                   kcal:155, p:20, c:0,  f:8,  cat:"Viandes" },
+  { id:42, name:"Steak haché 5%",                unit:"100g",                   kcal:120, p:21, c:0,  f:4,  cat:"Viandes" },
+  { id:43, name:"Steak haché 15%",               unit:"100g",                   kcal:195, p:18, c:0,  f:14, cat:"Viandes" },
+  { id:44, name:"Filet de bœuf",                 unit:"100g",                   kcal:140, p:22, c:0,  f:6,  cat:"Viandes" },
+  { id:45, name:"Porc filet mignon",             unit:"100g",                   kcal:143, p:22, c:0,  f:6,  cat:"Viandes" },
+  { id:46, name:"Jambon blanc",                  unit:"tranche 40g",            kcal:44,  p:7,  c:1,  f:1,  cat:"Viandes" },
+  { id:47, name:"Jambon de Bayonne",             unit:"tranche 20g",            kcal:46,  p:6,  c:0,  f:3,  cat:"Viandes" },
+  { id:48, name:"Lardons allumettes fumés",      unit:"50g",                    kcal:143, p:9,  c:0,  f:12, cat:"Viandes" },
+  { id:49, name:"Escalope de dinde",             unit:"100g",                   kcal:104, p:22, c:0,  f:2,  cat:"Viandes" },
+  { id:50, name:"Merguez",                       unit:"unité 50g",              kcal:143, p:8,  c:1,  f:12, cat:"Viandes" },
+  { id:55, name:"Saumon frais",                  unit:"100g",                   kcal:206, p:20, c:0,  f:14, cat:"Poissons" },
+  { id:56, name:"Lieu noir / jaune",             unit:"100g",                   kcal:77,  p:17, c:0,  f:1,  cat:"Poissons" },
+  { id:57, name:"Cabillaud",                     unit:"100g",                   kcal:82,  p:18, c:0,  f:1,  cat:"Poissons" },
+  { id:58, name:"Thon en boîte (naturel)",       unit:"100g",                   kcal:116, p:26, c:0,  f:1,  cat:"Poissons" },
+  { id:59, name:"Sardines (huile)",              unit:"100g",                   kcal:208, p:25, c:0,  f:12, cat:"Poissons" },
+  { id:60, name:"Crevettes décortiquées",        unit:"100g",                   kcal:99,  p:21, c:0,  f:1,  cat:"Poissons" },
+  { id:61, name:"Maquereau fumé",                unit:"100g",                   kcal:232, p:19, c:0,  f:17, cat:"Poissons" },
+  { id:70, name:"Salade verte",                  unit:"100g",                   kcal:14,  p:1,  c:2,  f:0,  cat:"Légumes" },
+  { id:71, name:"Tomate",                        unit:"tomate 120g",            kcal:22,  p:1,  c:4,  f:0,  cat:"Légumes" },
+  { id:72, name:"Concombre",                     unit:"100g",                   kcal:12,  p:1,  c:2,  f:0,  cat:"Légumes" },
+  { id:73, name:"Carotte",                       unit:"carotte 80g",            kcal:33,  p:1,  c:7,  f:0,  cat:"Légumes" },
+  { id:74, name:"Brocoli cuit",                  unit:"100g",                   kcal:28,  p:3,  c:4,  f:0,  cat:"Légumes" },
+  { id:75, name:"Haricots verts cuits",          unit:"100g",                   kcal:25,  p:2,  c:4,  f:0,  cat:"Légumes" },
+  { id:76, name:"Haricots beurre cuits",         unit:"100g",                   kcal:25,  p:2,  c:4,  f:0,  cat:"Légumes" },
+  { id:77, name:"Courgette cuite",               unit:"100g",                   kcal:18,  p:1,  c:3,  f:0,  cat:"Légumes" },
+  { id:78, name:"Poivron",                       unit:"poivron 150g",           kcal:40,  p:1,  c:8,  f:0,  cat:"Légumes" },
+  { id:79, name:"Champignons de Paris",          unit:"100g",                   kcal:22,  p:3,  c:3,  f:0,  cat:"Légumes" },
+  { id:80, name:"Épinards cuits",                unit:"100g",                   kcal:23,  p:3,  c:2,  f:0,  cat:"Légumes" },
+  { id:81, name:"Petits pois cuits",             unit:"100g",                   kcal:81,  p:5,  c:14, f:1,  cat:"Légumes" },
+  { id:82, name:"Lentilles cuites",              unit:"100g",                   kcal:116, p:9,  c:20, f:1,  cat:"Légumes" },
+  { id:83, name:"Pois chiches cuits",            unit:"100g",                   kcal:164, p:9,  c:27, f:3,  cat:"Légumes" },
+  { id:84, name:"Avocat",                        unit:"demi 80g",               kcal:128, p:1,  c:1,  f:13, cat:"Légumes" },
+  { id:90, name:"Banane",                        unit:"banane 120g",            kcal:107, p:1,  c:27, f:0,  cat:"Fruits" },
+  { id:91, name:"Pomme",                         unit:"pomme 150g",             kcal:78,  p:0,  c:20, f:0,  cat:"Fruits" },
+  { id:92, name:"Orange",                        unit:"orange 150g",            kcal:70,  p:1,  c:16, f:0,  cat:"Fruits" },
+  { id:93, name:"Fraises",                       unit:"100g",                   kcal:32,  p:1,  c:7,  f:0,  cat:"Fruits" },
+  { id:94, name:"Raisin",                        unit:"100g",                   kcal:69,  p:1,  c:18, f:0,  cat:"Fruits" },
+  { id:95, name:"Melon",                         unit:"tranche 200g",           kcal:68,  p:1,  c:16, f:0,  cat:"Fruits" },
+  { id:96, name:"Pastèque",                      unit:"tranche 200g",           kcal:60,  p:1,  c:15, f:0,  cat:"Fruits" },
+  { id:97, name:"Pêche / Nectarine",             unit:"fruit 150g",             kcal:57,  p:1,  c:14, f:0,  cat:"Fruits" },
+  { id:98, name:"Kiwi",                          unit:"kiwi 80g",               kcal:42,  p:1,  c:10, f:0,  cat:"Fruits" },
+  { id:99, name:"Myrtilles",                     unit:"100g",                   kcal:57,  p:1,  c:14, f:0,  cat:"Fruits" },
+  { id:100,name:"Mangue",                        unit:"100g",                   kcal:60,  p:1,  c:15, f:0,  cat:"Fruits" },
+  { id:105,name:"Huile d'olive",                 unit:"c. à soupe 10ml",        kcal:90,  p:0,  c:0,  f:10, cat:"Matières grasses" },
+  { id:106,name:"Huile de tournesol",            unit:"c. à soupe 10ml",        kcal:90,  p:0,  c:0,  f:10, cat:"Matières grasses" },
+  { id:108,name:"Margarine",                     unit:"10g",                    kcal:75,  p:0,  c:0,  f:8,  cat:"Matières grasses" },
+  { id:109,name:"Noix",                          unit:"30g (5-6 noix)",         kcal:196, p:5,  c:4,  f:19, cat:"Matières grasses" },
+  { id:110,name:"Amandes",                       unit:"30g",                    kcal:174, p:6,  c:5,  f:15, cat:"Matières grasses" },
+  { id:111,name:"Beurre de cacahuète",           unit:"c. à soupe 15g",         kcal:90,  p:4,  c:3,  f:8,  cat:"Matières grasses" },
+  { id:120,name:"Madeleine St Michel",           unit:"unité 35g",              kcal:140, p:2,  c:18, f:7,  cat:"Gâteaux & sucreries" },
+  { id:121,name:"Gâteau Nutella rond (petit)",   unit:"unité 15g",              kcal:65,  p:1,  c:9,  f:3,  cat:"Gâteaux & sucreries" },
+  { id:122,name:"Biscuit Petit Beurre",          unit:"unité 7g",               kcal:31,  p:0,  c:5,  f:1,  cat:"Gâteaux & sucreries" },
+  { id:123,name:"Oreo",                          unit:"unité 11g",              kcal:53,  p:1,  c:7,  f:2,  cat:"Gâteaux & sucreries" },
+  { id:124,name:"Croissant",                     unit:"unité 60g",              kcal:231, p:4,  c:24, f:13, cat:"Gâteaux & sucreries" },
+  { id:125,name:"Pain au chocolat",              unit:"unité 60g",              kcal:251, p:5,  c:26, f:14, cat:"Gâteaux & sucreries" },
+  { id:126,name:"Nutella",                       unit:"c. à soupe 15g",         kcal:81,  p:1,  c:9,  f:5,  cat:"Gâteaux & sucreries" },
+  { id:127,name:"Confiture",                     unit:"c. à soupe 20g",         kcal:52,  p:0,  c:13, f:0,  cat:"Gâteaux & sucreries" },
+  { id:128,name:"Miel",                          unit:"c. à soupe 20g",         kcal:61,  p:0,  c:16, f:0,  cat:"Gâteaux & sucreries" },
+  { id:129,name:"Chocolat noir 70%",             unit:"carré 10g",              kcal:53,  p:1,  c:5,  f:3,  cat:"Gâteaux & sucreries" },
+  { id:130,name:"Chocolat au lait",              unit:"carré 10g",              kcal:54,  p:1,  c:6,  f:3,  cat:"Gâteaux & sucreries" },
+  { id:131,name:"Glace vanille",                 unit:"boule 60g",              kcal:115, p:2,  c:15, f:5,  cat:"Gâteaux & sucreries" },
+  { id:140,name:"Pizza margherita (part)",       unit:"part 150g",              kcal:330, p:13, c:42, f:12, cat:"Plats & fast-food" },
+  { id:141,name:"Demi-pizza",                    unit:"demi pizza",             kcal:400, p:15, c:50, f:14, cat:"Plats & fast-food" },
+  { id:142,name:"Burger maison",                 unit:"unité 200g",             kcal:460, p:25, c:38, f:22, cat:"Plats & fast-food" },
+  { id:143,name:"Kebab",                         unit:"sandwich",               kcal:520, p:28, c:50, f:22, cat:"Plats & fast-food" },
+  { id:144,name:"Frites",                        unit:"portion 150g",           kcal:430, p:5,  c:57, f:21, cat:"Plats & fast-food" },
+  { id:145,name:"Soupe de légumes",              unit:"bol 250ml",              kcal:80,  p:3,  c:14, f:1,  cat:"Plats & fast-food" },
+  { id:146,name:"Omelette nature (2 œufs)",      unit:"portion",                kcal:180, p:13, c:1,  f:14, cat:"Plats & fast-food" },
+  { id:147,name:"Salade composée thon/légumes",  unit:"portion 300g",           kcal:220, p:20, c:18, f:8,  cat:"Plats & fast-food" },
+  { id:155,name:"Café noir",                     unit:"tasse",                  kcal:2,   p:0,  c:0,  f:0,  cat:"Boissons" },
+  { id:156,name:"Café avec lait",                unit:"tasse",                  kcal:30,  p:2,  c:3,  f:1,  cat:"Boissons" },
+  { id:157,name:"Jus d'orange",                  unit:"verre 200ml",            kcal:90,  p:1,  c:20, f:0,  cat:"Boissons" },
+  { id:158,name:"Jus de pomme",                  unit:"verre 200ml",            kcal:96,  p:0,  c:24, f:0,  cat:"Boissons" },
+  { id:159,name:"Coca-Cola",                     unit:"canette 330ml",          kcal:139, p:0,  c:35, f:0,  cat:"Boissons" },
+  { id:160,name:"Coca-Cola Zero",                unit:"canette 330ml",          kcal:1,   p:0,  c:0,  f:0,  cat:"Boissons" },
+  { id:162,name:"Smoothie fruits maison",        unit:"verre 250ml",            kcal:120, p:2,  c:28, f:1,  cat:"Boissons" },
+  { id:163,name:"Whey protéine (shaker)",        unit:"dose 30g",               kcal:112, p:24, c:3,  f:1,  cat:"Boissons" },
+  { id:164,name:"Lait végétal avoine",           unit:"200ml",                  kcal:90,  p:1,  c:16, f:2,  cat:"Boissons" },
+];
+
+const GOAL = { kcal:1800, p:130, c:160, f:55 };
+const MEALS = ["Petit-déjeuner","Déjeuner","Dîner","Goûter","Collation"];
+const MEAL_COLORS = { "Petit-déjeuner":"#f59e0b","Déjeuner":"#34d399","Dîner":"#818cf8","Goûter":"#fb923c","Collation":"#94a3b8" };
+const CATS = ["Tous", ...new Set(DB.map(f => f.cat))];
+
+const C = {
+  bg:"#0f1117", surface:"#181c24", card:"#1e2330",
+  border:"rgba(255,255,255,0.08)", accent:"#4ade80", accentDim:"rgba(74,222,128,0.12)",
+  protein:"#60a5fa", carbs:"#fbbf24", fat:"#f87171",
+  text:"#f1f5f9", muted:"#8892a4", danger:"#f87171",
+};
+
+const fmt = n => Math.round(n);
+const todayStr = () => new Date().toISOString().slice(0,10);
+
+const loadAll = () => { try { return JSON.parse(localStorage.getItem("nt_v3") || "{}"); } catch { return {}; } };
+const saveAll = d => { try { localStorage.setItem("nt_v3", JSON.stringify(d)); } catch {} };
+
+function MacroBar({ value, max, color }) {
+  const pct = Math.min((value/max)*100, 100);
+  return <div style={{ height:5, background:"rgba(255,255,255,0.07)", borderRadius:3, overflow:"hidden" }}>
+    <div style={{ width:`${pct}%`, height:"100%", background: value>max ? C.danger : color, borderRadius:3, transition:"width .4s" }} />
+  </div>;
+}
+
+function Ring({ value, max, size=90, stroke=8, color }) {
+  const r = (size-stroke)/2, circ = 2*Math.PI*r, pct = Math.min(value/max,1);
+  return <svg width={size} height={size} style={{ transform:"rotate(-90deg)" }}>
+    <circle cx={size/2} cy={size/2} r={r} fill="none" stroke="rgba(255,255,255,0.07)" strokeWidth={stroke} />
+    <circle cx={size/2} cy={size/2} r={r} fill="none" stroke={value>max ? C.danger : color}
+      strokeWidth={stroke} strokeDasharray={`${circ*pct} ${circ}`} strokeLinecap="round"
+      style={{ transition:"stroke-dasharray .5s" }} />
+  </svg>;
+}
+
+function App() {
+  const [allData, setAllData] = useState(() => loadAll());
+  const [date, setDate] = useState(todayStr);
+  const [view, setView] = useState("today");
+  const [search, setSearch] = useState("");
+  const [filterCat, setFilterCat] = useState("Tous");
+  const [selectedFood, setSelectedFood] = useState(null);
+  const [qty, setQty] = useState(1);
+  const [meal, setMeal] = useState("Déjeuner");
+  const [showDrop, setShowDrop] = useState(false);
+  const [added, setAdded] = useState(false);
+
+  const entries = (allData[date]?.entries || []);
+
+  const persist = useCallback(d => { setAllData(d); saveAll(d); }, []);
+
+  const totals = useMemo(() =>
+    entries.reduce((a,e) => ({ kcal:a.kcal+e.kcal, p:a.p+e.p, c:a.c+e.c, f:a.f+e.f }),
+    { kcal:0, p:0, c:0, f:0 }), [entries]);
+
+  const filtered = useMemo(() => {
+    const q = search.toLowerCase().trim();
+    return DB.filter(f =>
+      (filterCat==="Tous" || f.cat===filterCat) &&
+      (!q || f.name.toLowerCase().includes(q))
+    ).slice(0, 50);
+  }, [search, filterCat]);
+
+  const addEntry = () => {
+    if (!selectedFood) return;
+    const e = { id:Date.now(), name:selectedFood.name, unit:selectedFood.unit, qty, meal,
+      kcal:Math.round(selectedFood.kcal*qty), p:Math.round(selectedFood.p*qty),
+      c:Math.round(selectedFood.c*qty), f:Math.round(selectedFood.f*qty) };
+    const updated = { ...allData, [date]: { entries:[...entries, e] } };
+    persist(updated);
+    setSelectedFood(null); setSearch(""); setQty(1); setShowDrop(false);
+    setAdded(true); setTimeout(() => setAdded(false), 1500);
+    setView("today");
+  };
+
+  const remove = id => persist({ ...allData, [date]: { entries: entries.filter(e => e.id!==id) } });
+
+  const kcalLeft = GOAL.kcal - totals.kcal;
+
+  const histDays = Object.keys(allData).sort((a,b) => b.localeCompare(a)).slice(0,14);
+
+  const inp = { width:"100%", background:C.surface, border:`1px solid ${C.border}`, borderRadius:10,
+    padding:"11px 13px", color:C.text, fontSize:15, outline:"none", WebkitAppearance:"none" };
+  const card = { background:C.card, border:`1px solid ${C.border}`, borderRadius:14, padding:"14px 16px", marginBottom:10 };
+  const lbl = { fontSize:11, color:C.muted, textTransform:"uppercase", letterSpacing:"0.06em", marginBottom:6, display:"block" };
+  const navBtn = a => ({ background: a ? C.accentDim : "transparent", border:`1px solid ${a ? C.accent : C.border}`,
+    color: a ? C.accent : C.muted, borderRadius:8, padding:"6px 13px", fontSize:13, cursor:"pointer", fontWeight: a ? 600 : 400 });
+
+  return (
+    <div style={{ minHeight:"100vh", background:C.bg, color:C.text, paddingBottom:60 }}>
+      {/* Header */}
+      <div style={{ background:C.surface, borderBottom:`1px solid ${C.border}`, padding:"12px 16px 12px",
+        display:"flex", alignItems:"center", justifyContent:"space-between",
+        position:"sticky", top:0, zIndex:20, paddingTop:"env(safe-area-inset-top, 12px)" }}>
+        <span style={{ fontSize:16, fontWeight:700, color:C.accent, letterSpacing:"-0.3px" }}>⚡ NutriTrack</span>
+        <div style={{ display:"flex", gap:6 }}>
+          <button style={navBtn(view==="today")} onClick={() => setView("today")}>Aujourd'hui</button>
+          <button style={navBtn(view==="add")} onClick={() => setView("add")}>+ Ajouter</button>
+          <button style={navBtn(view==="bilan")} onClick={() => setView("bilan")}>Bilan</button>
+        </div>
+      </div>
+
+      <div style={{ maxWidth:480, margin:"0 auto", padding:"0 14px" }}>
+
+        {/* ── AUJOURD'HUI ── */}
+        {view==="today" && <>
+          <div style={{ paddingTop:14, display:"flex", justifyContent:"space-between", alignItems:"center", marginBottom:10 }}>
+            <span style={{ fontSize:13, color:C.muted }}>
+              {new Date(date+"T12:00:00").toLocaleDateString("fr-FR",{ weekday:"long", day:"numeric", month:"long" })}
+            </span>
+            <input type="date" value={date} max={todayStr()}
+              onChange={e => setDate(e.target.value)}
+              style={{ background:C.surface, border:`1px solid ${C.border}`, borderRadius:8, color:C.muted, fontSize:12, padding:"4px 8px", outline:"none" }} />
+          </div>
+
+          {added && <div style={{ background:"rgba(74,222,128,0.15)", border:"1px solid #4ade80", borderRadius:10, padding:"10px 14px", marginBottom:10, fontSize:13, color:C.accent }}>
+            ✓ Aliment ajouté avec succès !
+          </div>}
+
+          {/* Anneau */}
+          <div style={{ ...card, display:"flex", alignItems:"center", gap:16 }}>
+            <div style={{ position:"relative", flexShrink:0 }}>
+              <Ring value={totals.kcal} max={GOAL.kcal} size={90} stroke={8} color={totals.kcal/GOAL.kcal > 0.9 ? C.danger : C.accent} />
+              <div style={{ position:"absolute", inset:0, display:"flex", flexDirection:"column", alignItems:"center", justifyContent:"center" }}>
+                <span style={{ fontSize:18, fontWeight:700 }}>{fmt(totals.kcal)}</span>
+                <span style={{ fontSize:10, color:C.muted }}>kcal</span>
+              </div>
+            </div>
+            <div style={{ flex:1 }}>
+              <div style={{ display:"flex", justifyContent:"space-between", marginBottom:8 }}>
+                <span style={{ fontSize:13, fontWeight:500 }}>
+                  {kcalLeft >= 0 ? `${fmt(kcalLeft)} kcal restantes` : <span style={{ color:C.danger }}>{fmt(-kcalLeft)} en excès</span>}
+                </span>
+                <span style={{ fontSize:12, color:C.muted }}>/ {GOAL.kcal}</span>
+              </div>
+              <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr 1fr", gap:8 }}>
+                {[["Prot.", totals.p, GOAL.p, C.protein],["Gluc.", totals.c, GOAL.c, C.carbs],["Lip.", totals.f, GOAL.f, C.fat]].map(([l,v,g,col]) => (
+                  <div key={l}>
+                    <div style={{ display:"flex", justifyContent:"space-between", marginBottom:3 }}>
+                      <span style={{ fontSize:10, color:col, fontWeight:600 }}>{l}</span>
+                      <span style={{ fontSize:10, color:C.muted }}>{fmt(v)}g</span>
+                    </div>
+                    <MacroBar value={v} max={g} color={col} />
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
+
+          {/* Repas */}
+          {entries.length === 0 ? (
+            <div style={{ textAlign:"center", padding:"50px 20px", color:C.muted }}>
+              <div style={{ fontSize:40, marginBottom:12 }}>🥗</div>
+              <div style={{ fontSize:15, marginBottom:6 }}>Aucun aliment enregistré</div>
+              <button onClick={() => setView("add")} style={{ background:C.accentDim, border:`1px solid ${C.accent}`, color:C.accent, borderRadius:10, padding:"11px 22px", fontSize:14, cursor:"pointer", marginTop:8, fontWeight:600 }}>
+                Ajouter mon premier repas
+              </button>
+            </div>
+          ) : (
+            MEALS.map(m => {
+              const group = entries.filter(e => e.meal===m);
+              if (!group.length) return null;
+              const mt = group.reduce((a,e) => a+e.kcal, 0);
+              return <div key={m} style={card}>
+                <div style={{ display:"flex", justifyContent:"space-between", alignItems:"center", marginBottom:10 }}>
+                  <div style={{ display:"flex", alignItems:"center", gap:7 }}>
+                    <div style={{ width:9, height:9, borderRadius:"50%", background:MEAL_COLORS[m] }} />
+                    <span style={{ fontSize:13, fontWeight:600, color:MEAL_COLORS[m] }}>{m}</span>
+                  </div>
+                  <span style={{ fontSize:12, color:C.muted }}>{fmt(mt)} kcal</span>
+                </div>
+                {group.map(e => (
+                  <div key={e.id} style={{ display:"flex", alignItems:"center", gap:8, padding:"8px 0", borderBottom:`1px solid ${C.border}` }}>
+                    <div style={{ flex:1, minWidth:0 }}>
+                      <div style={{ fontSize:13, fontWeight:500, overflow:"hidden", textOverflow:"ellipsis", whiteSpace:"nowrap" }}>
+                        {e.qty > 1 ? `×${e.qty} ` : ""}{e.name}
+                      </div>
+                      <div style={{ fontSize:11, color:C.muted }}>{e.qty > 1 ? `${e.qty} × ${e.unit}` : e.unit} · P:{e.p}g G:{e.c}g L:{e.f}g</div>
+                    </div>
+                    <span style={{ fontSize:13, fontWeight:600, color:C.accent, minWidth:55, textAlign:"right" }}>{e.kcal} kcal</span>
+                    <button onClick={() => remove(e.id)} style={{ background:"none", border:"none", color:C.muted, cursor:"pointer", fontSize:20, lineHeight:1, padding:"0 4px" }}>×</button>
+                  </div>
+                ))}
+              </div>;
+            })
+          )}
+
+          {entries.length > 0 && <button onClick={() => setView("add")} style={{ width:"100%", background:C.accentDim, border:`1px solid ${C.accent}`, color:C.accent, borderRadius:10, padding:"12px", fontSize:14, cursor:"pointer", fontWeight:600 }}>
+            + Ajouter un aliment
+          </button>}
+        </>}
+
+        {/* ── AJOUTER ── */}
+        {view==="add" && <div style={{ paddingTop:14 }}>
+          <div style={card}>
+            <span style={lbl}>Repas</span>
+            <select style={{ ...inp }} value={meal} onChange={e => setMeal(e.target.value)}>
+              {MEALS.map(m => <option key={m}>{m}</option>)}
+            </select>
+          </div>
+
+          <div style={card}>
+            <span style={lbl}>Rechercher un aliment</span>
+            <div style={{ display:"flex", gap:6, overflowX:"auto", paddingBottom:8, marginBottom:8 }}>
+              {CATS.map(cat => (
+                <button key={cat} onClick={() => { setFilterCat(cat); setShowDrop(true); }}
+                  style={{ background: filterCat===cat ? C.accentDim : "transparent", border:`1px solid ${filterCat===cat ? C.accent : C.border}`,
+                    color: filterCat===cat ? C.accent : C.muted, borderRadius:20, padding:"5px 11px", fontSize:11, cursor:"pointer", whiteSpace:"nowrap", flexShrink:0 }}>
+                  {cat}
+                </button>
+              ))}
+            </div>
+            <input style={inp} placeholder="Ex: pain complet, poulet, yaourt…"
+              value={search}
+              onChange={e => { setSearch(e.target.value); setShowDrop(true); setSelectedFood(null); }}
+              onFocus={() => setShowDrop(true)} />
+
+            {showDrop && <div style={{ background:C.surface, border:`1px solid ${C.border}`, borderRadius:10, marginTop:8, maxHeight:280, overflowY:"auto" }}>
+              {filtered.length === 0
+                ? <div style={{ padding:"16px", fontSize:13, color:C.muted, textAlign:"center" }}>Aucun résultat</div>
+                : filtered.map(f => (
+                  <div key={f.id} onClick={() => { setSelectedFood(f); setShowDrop(false); }}
+                    style={{ display:"flex", alignItems:"center", justifyContent:"space-between", padding:"11px 13px", cursor:"pointer",
+                      borderBottom:`1px solid ${C.border}`, background: selectedFood?.id===f.id ? C.accentDim : "transparent" }}>
+                    <div>
+                      <div style={{ fontSize:13, fontWeight:500, color:C.text }}>{f.name}</div>
+                      <div style={{ fontSize:11, color:C.muted }}>{f.unit} · {f.kcal} kcal</div>
+                    </div>
+                    <div style={{ fontSize:11, color:C.muted, textAlign:"right" }}>P:{f.p}g G:{f.c}g L:{f.f}g</div>
+                  </div>
+                ))}
+            </div>}
+          </div>
+
+          {selectedFood && <div style={{ ...card, borderColor:"rgba(74,222,128,0.35)" }}>
+            <div style={{ display:"flex", justifyContent:"space-between", alignItems:"flex-start", marginBottom:14 }}>
+              <div>
+                <div style={{ fontSize:15, fontWeight:600 }}>{selectedFood.name}</div>
+                <div style={{ fontSize:12, color:C.muted, marginTop:2 }}>Unité : {selectedFood.unit}</div>
+              </div>
+              <button onClick={() => setSelectedFood(null)} style={{ background:"none", border:"none", color:C.muted, fontSize:22, cursor:"pointer" }}>×</button>
+            </div>
+
+            <span style={lbl}>Quantité ({selectedFood.unit})</span>
+            <div style={{ display:"flex", alignItems:"center", gap:12, marginBottom:14 }}>
+              <button onClick={() => setQty(q => Math.max(0.5, +(q-0.5).toFixed(1)))}
+                style={{ width:40, height:40, borderRadius:8, background:C.surface, border:`1px solid ${C.border}`, color:C.text, fontSize:20, cursor:"pointer" }}>−</button>
+              <input type="number" min="0.5" step="0.5" value={qty}
+                onChange={e => setQty(Math.max(0.5, parseFloat(e.target.value)||1))}
+                style={{ ...inp, width:70, textAlign:"center", fontWeight:700, fontSize:17 }} />
+              <button onClick={() => setQty(q => +(q+0.5).toFixed(1))}
+                style={{ width:40, height:40, borderRadius:8, background:C.surface, border:`1px solid ${C.border}`, color:C.text, fontSize:20, cursor:"pointer" }}>+</button>
+            </div>
+
+            <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr 1fr 1fr", gap:8, marginBottom:14 }}>
+              {[["Kcal", Math.round(selectedFood.kcal*qty), C.accent],
+                ["Prot.", Math.round(selectedFood.p*qty)+"g", C.protein],
+                ["Gluc.", Math.round(selectedFood.c*qty)+"g", C.carbs],
+                ["Lip.",  Math.round(selectedFood.f*qty)+"g", C.fat]].map(([l,v,col]) => (
+                <div key={l} style={{ background:"rgba(255,255,255,0.04)", borderRadius:8, padding:"8px 6px", textAlign:"center" }}>
+                  <div style={{ fontSize:10, color:C.muted, marginBottom:2 }}>{l}</div>
+                  <div style={{ fontSize:15, fontWeight:700, color:col }}>{v}</div>
+                </div>
+              ))}
+            </div>
+
+            <button onClick={addEntry} style={{ width:"100%", background:C.accentDim, border:`1px solid ${C.accent}`, color:C.accent, borderRadius:10, padding:"13px", fontSize:15, fontWeight:700, cursor:"pointer" }}>
+              ✓ Ajouter au {meal.toLowerCase()}
+            </button>
+          </div>}
+        </div>}
+
+        {/* ── BILAN ── */}
+        {view==="bilan" && <div style={{ paddingTop:14 }}>
+          <div style={card}>
+            <span style={lbl}>Aujourd'hui — objectifs</span>
+            <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr", gap:8 }}>
+              {[["Calories", `${fmt(totals.kcal)} / ${GOAL.kcal}`, totals.kcal/GOAL.kcal, C.accent],
+                ["Protéines", `${fmt(totals.p)} / ${GOAL.p}g`, totals.p/GOAL.p, C.protein],
+                ["Glucides", `${fmt(totals.c)} / ${GOAL.c}g`, totals.c/GOAL.c, C.carbs],
+                ["Lipides", `${fmt(totals.f)} / ${GOAL.f}g`, totals.f/GOAL.f, C.fat]].map(([l,v,pct,col]) => (
+                <div key={l} style={{ background:C.surface, borderRadius:10, padding:"10px 12px" }}>
+                  <div style={{ fontSize:11, color:C.muted, marginBottom:4 }}>{l}</div>
+                  <div style={{ fontSize:15, fontWeight:700, color: pct>1 ? C.danger : col, marginBottom:5 }}>{v}</div>
+                  <MacroBar value={pct*100} max={100} color={col} />
+                  <div style={{ fontSize:10, color:C.muted, marginTop:3 }}>{Math.round(pct*100)}%</div>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          {/* Conseils */}
+          <div style={card}>
+            <span style={lbl}>Conseils perte de poids</span>
+            {entries.length === 0
+              ? <div style={{ fontSize:13, color:C.muted }}>Ajoute des aliments pour recevoir des conseils.</div>
+              : (() => {
+                const tips = [];
+                if (totals.p < GOAL.p*0.8) tips.push({ col:C.protein, text:`Protéines insuffisantes (${fmt(totals.p)}g / ${GOAL.p}g). Ajoute poulet, œufs, poisson ou skyr pour préserver le muscle.` });
+                if (totals.kcal > GOAL.kcal) tips.push({ col:C.danger, text:`Objectif dépassé de ${fmt(totals.kcal-GOAL.kcal)} kcal. Compense demain avec légumes et protéines maigres.` });
+                if (totals.kcal < GOAL.kcal*0.6 && entries.length>2) tips.push({ col:C.carbs, text:`Apport très faible (${fmt(totals.kcal)} kcal). Ne descends pas sous 1400 kcal, cela ralentit le métabolisme.` });
+                if (totals.f > GOAL.f*1.2) tips.push({ col:C.fat, text:`Lipides élevés (${fmt(totals.f)}g). Réduis huiles, fromages et charcuteries.` });
+                if (totals.c > GOAL.c*1.2) tips.push({ col:C.carbs, text:`Glucides élevés (${fmt(totals.c)}g). Préfère lentilles, riz complet aux sucres rapides.` });
+                if (tips.length===0) tips.push({ col:C.accent, text:`Excellente journée ! Tu es dans ta fenêtre calorique et bien protéiné·e. Continue !` });
+                return tips.map((t,i) => (
+                  <div key={i} style={{ display:"flex", gap:10, marginBottom:10, padding:"10px 12px", background:"rgba(255,255,255,0.03)", borderRadius:8, borderLeft:`3px solid ${t.col}` }}>
+                    <span style={{ fontSize:13, color:C.text, lineHeight:1.55 }}>{t.text}</span>
+                  </div>
+                ));
+              })()
+            }
+          </div>
+
+          {/* Historique */}
+          <div style={card}>
+            <span style={lbl}>Historique (14 jours)</span>
+            {histDays.length === 0
+              ? <div style={{ fontSize:13, color:C.muted }}>Aucun historique disponible.</div>
+              : histDays.map(d => {
+                const t = (allData[d]?.entries||[]).reduce((a,e) => ({ kcal:a.kcal+e.kcal, p:a.p+e.p }), { kcal:0, p:0 });
+                const isToday = d===todayStr();
+                const pct = Math.min((t.kcal/GOAL.kcal)*100,100);
+                return <div key={d} onClick={() => { setDate(d); setView("today"); }}
+                  style={{ display:"flex", justifyContent:"space-between", alignItems:"center", padding:"9px 0", borderBottom:`1px solid ${C.border}`, cursor:"pointer" }}>
+                  <div>
+                    <div style={{ fontSize:13, fontWeight:500, color: isToday ? C.accent : C.text }}>
+                      {isToday ? "Aujourd'hui" : new Date(d+"T12:00:00").toLocaleDateString("fr-FR",{ weekday:"short", day:"numeric", month:"short" })}
+                    </div>
+                    <div style={{ fontSize:11, color:C.muted }}>{(allData[d]?.entries||[]).length} aliments · P:{fmt(t.p)}g</div>
+                  </div>
+                  <div style={{ textAlign:"right" }}>
+                    <div style={{ fontSize:14, fontWeight:700, color: t.kcal>GOAL.kcal ? C.danger : C.accent }}>{fmt(t.kcal)} kcal</div>
+                    <div style={{ width:70, marginTop:4 }}><MacroBar value={pct} max={100} color={t.kcal>GOAL.kcal ? C.danger : C.accent} /></div>
+                  </div>
+                </div>;
+              })
+            }
+          </div>
+        </div>}
+
+      </div>
+    </div>
+  );
+}
+
+ReactDOM.createRoot(document.getElementById("root")).render(<App />);
+  </script>
+</body>
+</html>
